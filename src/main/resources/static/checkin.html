@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Kiosk • Check-In</title>
+<style>
+  :root{
+    --bg:#f7fafc;
+    --card:#ffffff;
+    --muted:#6b7280;
+    --accent:#0ea5e9;
+    --radius:14px;
+    --shadow:0 4px 12px rgba(15,23,42,0.06);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+
+  *{box-sizing:border-box;}
+  html, body{
+    height:100%;
+    margin:0;
+    background:linear-gradient(180deg,#eef2ff 0%,var(--bg) 100%);
+    color:#0f172a;
+    font-size:19px;
+    display:flex;
+    flex-direction:column;
+  }
+
+  header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:20px;
+    padding:36px 40px;
+    width:100%;
+    background: linear-gradient(90deg, #0284c7, #0ea5e9);
+    color:white;
+    box-shadow:0 4px 12px rgba(0,0,0,0.12);
+  }
+  .brand{display:flex;align-items:center;gap:20px;}
+  h1{margin:0;font-size:34px;color:white;font-weight:700;}
+  img{height:64px;width:auto;}
+
+  main{
+    flex:1;
+    max-width:1200px;
+    margin:16px auto;
+    padding:32px;
+    width:calc(100% - 64px);
+    font-size:19px;
+  }
+
+  .card{
+    background:var(--card);
+    padding:20px;
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    width:100%;
+    max-width:1100px;
+    margin:auto;
+  }
+
+  form{
+    display:grid;
+    grid-template-columns:2fr 1fr;
+    gap:20px;
+    align-items:start;
+  }
+
+  @media (max-width:1200px){form{grid-template-columns:1.8fr 1fr;}}
+  @media (max-width:1000px){form{grid-template-columns:1fr 1fr;}}
+  @media (max-width:920px){form{grid-template-columns:1fr;}}
+
+  .field{display:flex;flex-direction:column;gap:10px;}
+  label{font-size:14px;color:var(--muted);}
+  input[type="text"],input[type="email"],input[type="tel"],textarea{
+    width:100%;padding:12px;border-radius:10px;border:1px solid rgba(15,23,42,0.06);font-size:16px;
+    background:linear-gradient(180deg,#fff,#fbfdff);
+  }
+  textarea{min-height:120px;resize:vertical;}
+
+  /* ESCORT SEARCH */
+  .escort-search {
+    position: relative;
+    width: 100%;
+  }
+  .escort-input {
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(15,23,42,0.06);
+    font-size: 16px;
+  }
+  .escort-results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid rgba(15,23,42,0.1);
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    max-height: 280px;
+    overflow-y: auto;
+    z-index: 10;
+    display: none;
+    box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+  }
+  .escort-item {
+    padding: 14px;
+    cursor: pointer;
+    border-bottom: 1px solid #eee;
+    transition: background 0.2s;
+  }
+  .escort-item:hover {
+    background: #f0f9ff;
+  }
+  .escort-item strong {
+    display: block;
+    font-size: 16px;
+    margin-bottom: 4px;
+  }
+  .escort-item .id {
+    font-family: monospace;
+    font-weight: bold;
+    color: #0ea5e9;
+    font-size: 14px;
+  }
+  .escort-item small {
+    display: block;
+    color: #6b7280;
+    font-size: 13px;
+  }
+  .escort-item:last-child {
+    border-bottom: none;
+  }
+
+  .photo-box{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:12px;
+    padding:16px;
+    border-radius:12px;
+    border:1px dashed rgba(2,6,23,0.06);
+    min-height:220px;
+    justify-content:center;
+  }
+  .photo-preview{width:150px;height:150px;border-radius:8px;background:#f3f4f6;display:grid;place-items:center;overflow:hidden;}
+  .photo-preview img{width:100%;height:100%;object-fit:cover;}
+
+  .row {display:flex;gap:10px;}
+  .row .field{flex:1;}
+  .actions{display:flex;gap:12px;justify-content:flex-end;margin-top:14px;}
+  button{background:var(--accent);color:white;padding:12px 16px;border-radius:10px;border:0;font-weight:600;cursor:pointer;}
+  .btn-muted{background:#e6e9ef;color:#0f172a;}
+  .small{font-size:14px;color:var(--muted);}
+
+  .modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(2,6,23,0.45);z-index:60;}
+  .modal .mcard{width:min(520px,94%);background:white;padding:16px;border-radius:10px;}
+  .video{width:100%;height:320px;background:#000;border-radius:8px;object-fit:cover;}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="logo.png" alt="Oncor Logo"/>
+      <h1>Visitor Check-In</h1>
+    </div>
+    <div>
+      <a href="kiosk.html" style="text-decoration:none"><button class="btn-muted">Back to Home</button></a>
+    </div>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="checkinTitle">
+      <h2 id="checkinTitle" style="margin:0 0 14px 0">Check-In Form</h2>
+
+      <form id="checkinForm">
+        <div>
+          <div class="row">
+            <div class="field">
+              <label for="firstName">First name</label>
+              <input id="firstName" type="text" required />
+            </div>
+            <div class="field">
+              <label for="lastName">Last name</label>
+              <input id="lastName" type="text" required />
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:10px">
+            <div class="field">
+              <label for="email">Email</label>
+              <!-- ONLY PLACEHOLDER CHANGED -->
+              <input id="email" type="email" placeholder="Please enter valid email" required />
+            </div>
+            <div class="field">
+              <label for="phone">Phone (10 digits)</label>
+              <input id="phone" type="tel" placeholder="1234567890" maxlength="10" pattern="\d{10}" required />
+            </div>
+          </div>
+
+          <!-- ESCORT SEARCH -->
+          <div style="margin-top:12px" class="field">
+            <label for="escortSearch">Who is your escort?</label>
+            <div class="escort-search">
+              <input type="text" id="escortSearch" class="escort-input" placeholder="Search employee by name..." autocomplete="off" />
+              <div id="escortResults" class="escort-results"></div>
+            </div>
+            <input type="hidden" id="visitTo" />
+          </div>
+
+          <div style="margin-top:12px" class="field">
+            <label for="reason">Reason for visit</label>
+            <textarea id="reason" required></textarea>
+          </div>
+
+          <div class="actions">
+            <button type="submit">Submit Check-In</button>
+            <button type="button" id="cancelBtn" class="btn-muted">Cancel</button>
+          </div>
+        </div>
+
+        <div class="photo-box" aria-hidden="false">
+          <div class="small">Visitor photo</div>
+          <div class="photo-preview" id="previewBox">
+            <img id="previewImg" src="" alt="Preview" style="display:none"/>
+            <div id="placeholder" style="text-align:center;color:#94a3b8">
+              <svg width="54" height="54" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 7a2 2 0 0 1 2-2h2l2-2h4l2 2h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z" stroke="#94a3b8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="12" cy="13" r="3" stroke="#94a3b8" stroke-width="1.2"/>
+              </svg>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="openCam">Open Camera</button>
+            <button type="button" id="clearPhoto" class="btn-muted">Remove Photo</button>
+          </div>
+
+          <div style="margin-top:8px" class="small">Photo will be saved with the visitor record.</div>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <div id="camModal" class="modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="mcard">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <strong>Capture Photo</strong>
+        <button id="closeCam" class="btn-muted">Close</button>
+      </div>
+      <video id="video" class="video" autoplay playsinline></video>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+        <button id="takePhoto">Take Photo</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const STORAGE_KEY = 'kiosk_visitors';
+  let stream = null;
+  let currentPhoto = null;
+
+  // DOM elements
+  const previewImg   = document.getElementById('previewImg');
+  const placeholder  = document.getElementById('placeholder');
+  const openCam      = document.getElementById('openCam');
+  const camModal     = document.getElementById('camModal');
+  const video        = document.getElementById('video');
+  const takePhoto    = document.getElementById('takePhoto');
+  const closeCam     = document.getElementById('closeCam');
+  const clearPhoto   = document.getElementById('clearPhoto');
+  const checkinForm  = document.getElementById('checkinForm');
+  const cancelBtn    = document.getElementById('cancelBtn');
+  const escortSearch = document.getElementById('escortSearch');
+  const escortResults = document.getElementById('escortResults');
+  const visitToInput = document.getElementById('visitTo');
+  const phoneInput   = document.getElementById('phone');
+  const emailInput   = document.getElementById('email');
+
+  // ---- EMPLOYEE DATA WITH U + 3 ALPHANUMERIC ----
+  function generateID() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let result = 'U';
+    for (let i = 0; i < 3; i++) {
+      result += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return result;
+  }
+
+  /* function getEmployees() {
+    return [
+      { id: generateID(), firstName: "Alice", lastName: "Smith", email: "alice.smith@oncor.com", phone: "5551001001" },
+      { id: generateID(), firstName: "Bob", lastName: "Johnson", email: "bob.j@oncor.com", phone: "5551001002" },
+      { id: generateID(), firstName: "Charlie", lastName: "Davis", email: "charlie.d@oncor.com", phone: "5551001003" },
+      { id: generateID(), firstName: "Dana", lastName: "Lee", email: "dana.lee@oncor.com", phone: "5551001004" },
+      { id: generateID(), firstName: "Evan", lastName: "Patel", email: "evan.p@oncor.com", phone: "5551001005" },
+      { id: generateID(), firstName: "Fiona", lastName: "Garcia", email: "fiona.g@oncor.com", phone: "5551001006" }
+    ];
+  } */
+
+  let employees = [];
+
+  async function loadEmployees() {
+    try {
+      const res = await fetch("api/employeeDetails");
+      if (!res.ok) throw new Error("Failed to load");
+
+      employees = await res.json(); // ← SETS DATA HERE
+      console.log("Employees loaded:", employees); // check data
+    } catch (err) {
+      console.error(err);
+      alert("Unable to load employees");
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", loadEmployees);
+
+  //let employees = getEmployees();
+
+  // ---- ESCORT SEARCH ----
+  escortSearch.addEventListener('input', () => {
+    const query = escortSearch.value.trim().toLowerCase();
+    escortResults.innerHTML = '';
+    escortResults.style.display = 'none';
+
+    if (!query) return;
+
+    const matches = employees.filter(emp =>
+      `${emp.firstName} ${emp.lastName}`.toLowerCase().includes(query) ||
+      emp.firstName.toLowerCase().includes(query) ||
+      emp.lastName.toLowerCase().includes(query)
+    );
+
+    if (matches.length === 0) {
+      escortResults.innerHTML = '<div class="escort-item">No employee found</div>';
+      escortResults.style.display = 'block';
+      return;
+    }
+
+    matches.forEach(emp => {
+      const item = document.createElement('div');
+      item.className = 'escort-item';
+      item.innerHTML = `
+        <strong>${emp.firstName} ${emp.lastName}</strong>
+        <div class="id">${emp.memId}</div>
+        <small>${emp.email} • ${formatPhone(emp.phone)}</small>
+      `;
+      item.onclick = () => {
+        visitToInput.value = `${emp.firstName} ${emp.lastName}`;
+        escortSearch.value = `${emp.firstName} ${emp.lastName}`;
+        escortResults.style.display = 'none';
+      };
+      escortResults.appendChild(item);
+    });
+
+    escortResults.style.display = 'block';
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!escortSearch.contains(e.target) && !escortResults.contains(e.target)) {
+      escortResults.style.display = 'none';
+    }
+  });
+
+  // Format phone
+  function formatPhone(num) {
+    if (num.length !== 10) return num;
+    return `(${num.slice(0,3)}) ${num.slice(3,6)}-${num.slice(6)}`;
+  }
+
+  // ---- EMAIL VALIDATION ----
+  function isValidEmail(email) {
+    const basicRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!basicRegex.test(email)) return false;
+
+    const domain = email.split('@')[1].toLowerCase();
+
+    const blockedDomains = [
+      'example.com', 'example.org', 'example.net',
+      'test.com', 'test.org', 'test.net',
+      '123.com', '123.org', '123.net',
+      'temp.com', 'fake.com', 'mailinator.com',
+      'yopmail.com', 'guerrillamail.com'
+    ];
+
+    if (blockedDomains.includes(domain)) return false;
+
+    return true;
+  }
+
+  // ---- PRE-FILL FROM PRE/POST ----
+  document.addEventListener('DOMContentLoaded', () => {
+    const pre = sessionStorage.getItem('preselected_visitor');
+    if (!pre) return;
+
+    try {
+      const v = JSON.parse(pre);
+      const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = (val ?? '').trim(); };
+
+      set('firstName', v.firstName);
+      set('lastName', v.lastName);
+      set('email', v.email);
+      set('phone', v.phone);
+
+      if (v.source === 'pre') {
+        set('visitTo', v.visitTo);
+        document.getElementById('escortSearch').value = v.visitTo;
+        set('reason', v.reason);
+      }
+
+      if (v.photo) showPreview(v.photo);
+    } catch (e) { console.error('Bad preselected data', e); }
+
+    sessionStorage.removeItem('preselected_visitor');
+  });
+
+  // ---- PHOTO PREVIEW ----
+  function showPreview(dataUrl){
+    currentPhoto = dataUrl;
+    if(dataUrl){
+      previewImg.src = dataUrl;
+      previewImg.style.display = 'block';
+      placeholder.style.display = 'none';
+    } else {
+      previewImg.src = '';
+      previewImg.style.display = 'none';
+      placeholder.style.display = 'block';
+      currentPhoto = null;
+    }
+  }
+
+  // ---- CAMERA ----
+  openCam.addEventListener('click', async () => {
+    camModal.style.display = 'grid';
+    camModal.setAttribute('aria-hidden','false');
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});
+      video.srcObject = stream;
+    } catch (e) {
+      alert('Camera not available or permission denied.');
+      camModal.style.display = 'none';
+    }
+  });
+
+  takePhoto.addEventListener('click', () => {
+    if(!video.videoWidth) return alert('Camera not ready yet.');
+    const c = document.createElement('canvas');
+    c.width = video.videoWidth;
+    c.height = video.videoHeight;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(video,0,0,c.width,c.height);
+    const dataUrl = c.toDataURL('image/png');
+    showPreview(dataUrl);
+    stopCamera();
+    camModal.style.display = 'none';
+  });
+
+  closeCam.addEventListener('click', () => { stopCamera(); camModal.style.display = 'none'; });
+  function stopCamera(){
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; video.srcObject=null; }
+  }
+
+  clearPhoto.addEventListener('click', () => showPreview(null));
+  cancelBtn.addEventListener('click', () => { showPreview(null); window.location.href = 'kiosk.html'; });
+
+  // ---- FORM SUBMIT ----
+  checkinForm.addEventListener('submit', e => {
+    e.preventDefault();
+
+    const firstName = (document.getElementById('firstName').value || '').trim();
+    const lastName = (document.getElementById('lastName').value || '').trim();
+    const email = (document.getElementById('email').value || '').trim();
+    const phone = (document.getElementById('phone').value || '').trim();
+    const reason = (document.getElementById('reason').value || '').trim();
+    const visitTo = (document.getElementById('visitTo').value || '').trim();
+
+    // Validate email
+    if (!isValidEmail(email)) {
+      return alert('Please enter a valid email (e.g., name@gmail.com or name@companyname.com).');
+    }
+
+    // Validate phone: exactly 10 digits
+    if (!/^\d{10}$/.test(phone)) {
+      return alert('Phone number must be exactly 10 digits.');
+    }
+
+    /* if (!fname || !lname || !reason || !visitTo) {
+      return alert('Please complete all required fields, including escort.');
+    } */
+
+    const visitor = {
+      firstName, lastName, email, phone, reason, visitTo,
+     // checkinTime: new Date().toLocaleString(),
+      photo: currentPhoto
+    };
+
+   /*  const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    list.push(visitor);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+
+    alert('Check-in recorded');
+    checkinForm.reset();
+    showPreview(null);
+    escortSearch.value = '';
+    visitToInput.value = '';
+    window.location.href = 'kiosk.html'; */
+    
+    fetch("/api/checkin", {
+    	  method: "POST",
+    	  headers: {
+    	    "Content-Type": "application/json"
+    	  },
+    	  body: JSON.stringify(visitor)
+    	})
+    	.then(res => {
+    	  if (!res.ok) throw new Error("Failed to save");
+    	  return res.json();
+    	})
+    	.then(data => {
+    	  alert("Check-In Saved Successfully!");
+    	  window.location.href = "kiosk.html";
+    	})
+    	.catch(err => {
+    	  console.error(err);
+    	  alert("Error saving check-in. Please try again.");
+    	});
+
+  });
+
+  window.addEventListener('beforeunload', stopCamera);
+  
+  
+  document.addEventListener("DOMContentLoaded", () => {
+      const saved = sessionStorage.getItem("preselected_visitor");
+      if (!saved) return;
+
+      const v = JSON.parse(saved);
+
+      // Populate form fields
+      document.getElementById("firstName").value = v.firstName || "";
+      document.getElementById("lastName").value = v.lastName || "";
+      document.getElementById("email").value = v.email || "";
+      document.getElementById("phone").value = v.phone || "";
+
+      // If you have an image preview
+      if (v.photo) {
+          const img = document.getElementById("photoPreview");
+          if (img) img.src = v.photo;
+      }
+  });
+  
+</script>
+</body>
+</html>

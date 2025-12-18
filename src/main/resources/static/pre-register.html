@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kiosk • Pre-Registration</title>
+  <style>
+    :root{
+      --bg:#f7fafc;--card:#ffffff;--muted:#6b7280;--accent:#0ea5e9;--radius:14px;--shadow:0 4px 12px rgba(15,23,42,0.06);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#eef2ff 0%,var(--bg) 100%);color:#0f172a;font-size:19px;}
+    header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:36px 40px;width:100%;background:linear-gradient(90deg,#0284c7,#0ea5e9);color:white;box-shadow:0 4px 12px rgba(0,0,0,0.12);}
+    .brand{display:flex;align-items:center;gap:20px}
+    h1{margin:0;font-size:34px;color:white;font-weight:700;}
+    img{height:64px;width:auto;}
+    main{flex:1;max-width:1200px;margin:16px auto;padding:32px;width:calc(100% - 64px);}
+    .card{background:var(--card);border-radius:var(--radius);padding:32px;box-shadow:var(--shadow);}
+    .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px;}
+    input.search{flex:1;min-width:180px;padding:12px;border-radius:10px;border:1px solid rgba(15,23,42,0.06);font-size:16px;}
+    table{width:100%;border-collapse:collapse;margin-top:16px;font-size:17px;}
+    th{text-align:left;padding:14px 16px;background:#f8fafc;color:#475569;font-weight:600;border-bottom:2px solid #e2e8f0;}
+    td{padding:16px;border-bottom:1px solid #e2e8f0;vertical-align:middle;}
+    tr:hover{background:#f8faff;}
+    .btn-checkin{background:var(--accent);color:white;border:none;padding:8px 16px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;transition:transform 0.2s;}
+    .btn-checkin:hover{transform:scale(1.05);}
+    .no-data{text-align:center;color:var(--muted);padding:40px;font-size:18px;}
+    .back-btn{display:inline-block;margin-bottom:20px;padding:10px 16px;background:#e6e9ef;color:#0f172a;text-decoration:none;border-radius:10px;font-size:16px;}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="logo.png" alt="Oncor Logo" />
+      <h1>Pre-Registration</h1>
+    </div>
+    <div>
+      <a href="kiosk.html" class="back-btn">Back to Home</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2 style="margin:0 0 16px 0">Scheduled Visitors</h2>
+      <p class="muted" style="margin:0 0 24px 0; color:var(--muted); font-size:16px;">
+        Select a visitor below to auto-fill and check them in.
+      </p>
+
+      <div class="controls">
+        <input class="search" id="searchInput" placeholder="Search by first or last name..." />
+      </div>
+
+      <div id="visitorsTableContainer"></div>
+    </section>
+  </main>
+
+<script>
+  const PRE_REG_KEY = 'kiosk_pre_reg_visitors';
+
+  // ←←← ADD NEW VISITORS HERE — THEY WILL APPEAR AUTOMATICALLY FROM NOW ON ←←←
+  const defaultVisitors = [
+    { fname: "Emma", lname: "Wilson", email: "emma.wilson@gmail.com", phone: "9985550101", visitTo: "Alice Smith", reason: "Project review meeting" },
+    { fname: "James", lname: "Lee", email: "james.lee@dell.com", phone: "8875550102", visitTo: "Bob Johnson", reason: "Interview – Software Engineer" },
+    { fname: "Sofia", lname: "Martinez", email: "sofia.m@test.com", phone: "6555501031", visitTo: "Charlie Davis", reason: "Vendor demo" },
+    { fname: "Sofia", lname: "Martinez", email: "sofia.m@gmail.com", phone: "65555010", visitTo: "Charlie Davis", reason: "Demo" },
+    { fname: "Stephen", lname: "H", email: "stephen.m@gmail.com", phone: "9848765321", visitTo: "Charlie Davis", reason: "Test" },
+{ fname: "Charlie", lname: "k", email: "charlie@gmail.com", phone: "9848555321", visitTo: "Charlie Davis", reason: "Test" }
+	
+    // Add more lines here anytime — no need to delete localStorage ever again!
+  ];
+
+  // Load existing data (or start fresh)
+  let visitors = JSON.parse(localStorage.getItem(PRE_REG_KEY) || '[]');
+
+  // Add any missing default visitors (won't duplicate existing ones)
+  let changed = false;
+  defaultVisitors.forEach(defaultVisitor => {
+    const exists = visitors.some(v =>
+      v.email === defaultVisitor.email ||
+      (v.fname === defaultVisitor.fname && v.lname === defaultVisitor.lname && v.phone === defaultVisitor.phone)
+    );
+    if (!exists) {
+      visitors.push(defaultVisitor);
+      changed = true;
+    }
+  });
+
+  // Save back if we added anything
+  if (changed || visitors.length === 0) {
+    localStorage.setItem(PRE_REG_KEY, JSON.stringify(visitors));
+  }
+
+  function getPreRegVisitors() {
+    return JSON.parse(localStorage.getItem(PRE_REG_KEY) || '[]');
+  }
+
+  function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  function render(filter = '') {
+    const container = document.getElementById('visitorsTableContainer');
+    const visitors = getPreRegVisitors();
+    const f = filter.trim().toLowerCase();
+
+    const filtered = visitors.filter(v => {
+      if (!f) return true;
+      return (v.fname?.toLowerCase().includes(f) || v.lname?.toLowerCase().includes(f));
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="no-data">No visitors found</div>`;
+      return;
+    }
+
+    const table = document.createElement('table');
+    table.innerHTML = `
+      <thead>
+        <tr>
+          <th>First Name</th><th>Last Name</th><th>Email</th><th>Phone</th><th>Escort</th><th>Reason</th><th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${filtered.map((v, i) => `
+          <tr>
+            <td>${escapeHtml(v.fname)}</td>
+            <td>${escapeHtml(v.lname)}</td>
+            <td>${escapeHtml(v.email)}</td>
+            <td>${escapeHtml(v.phone)}</td>
+            <td>${escapeHtml(v.visitTo)}</td>
+            <td>${escapeHtml(v.reason)}</td>
+            <td><button class="btn-checkin" data-index="${i}">Check-In</button></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    `;
+
+    container.innerHTML = '';
+    container.appendChild(table);
+
+    document.querySelectorAll('.btn-checkin').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.index);
+        const v = filtered[idx];
+        if (!v) return;
+
+        sessionStorage.setItem('preselected_visitor', JSON.stringify({
+          fname: v.fname || '',
+          lname: v.lname || '',
+          email: v.email || '',
+          phone: v.phone || '',
+          visitTo: v.visitTo || '',
+          reason: v.reason || '',
+          photo: null,
+          source: 'pre'
+        }));
+
+        window.location.href = 'checkin.html';
+      });
+    });
+  }
+
+  document.getElementById('searchInput').addEventListener('input', e => render(e.target.value));
+  render();
+</script>
+</body>
+</html>

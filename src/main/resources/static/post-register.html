@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kiosk • Visited Before</title>
+  <style>
+    :root{
+      --bg:#f7fafc;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#0ea5e9;
+      --radius:14px;
+      --shadow:0 4px 12px rgba(15,23,42,0.06);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+
+    *{box-sizing:border-box}
+    html,body{
+      height:100%;
+      margin:0;
+      background:linear-gradient(180deg,#eef2ff 0%,var(--bg) 100%);
+      color:#0f172a;
+      font-size:19px;
+    }
+
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:20px;
+      padding:36px 40px;
+      width:100%;
+      background: linear-gradient(90deg, #0284c7, #0ea5e9);
+      color:white;
+      box-shadow:0 4px 12px rgba(0,0,0,0.12);
+    }
+    .brand{display:flex;align-items:center;gap:20px}
+    h1{margin:0;font-size:34px;color:white;font-weight:700;}
+    img{height:64px;width:auto;}
+
+    main{
+      flex:1;
+      max-width:1200px;
+      margin:16px auto;
+      padding:32px;
+      width:calc(100% - 64px);
+    }
+
+    .card{
+      background:var(--card);
+      border-radius:var(--radius);
+      padding:32px;
+      box-shadow:var(--shadow);
+    }
+
+    /* SEARCH CONTROLS */
+    .controls{
+      display:flex;
+      gap:12px;
+      flex-wrap:wrap;
+      align-items:center;
+      margin-bottom:16px;
+    }
+
+    input.search{
+      flex:1;
+      min-width:180px;
+      padding:12px;
+      border-radius:10px;
+      border:1px solid rgba(15,23,42,0.06);
+      font-size:16px;
+    }
+
+    table{
+      width:100%;
+      border-collapse:collapse;
+      margin-top:16px;
+      font-size:17px;
+    }
+    th{
+      text-align:left;
+      padding:14px 16px;
+      background:#f8fafc;
+      color:#475569;
+      font-weight:600;
+      border-bottom:2px solid #e2e8f0;
+    }
+    td{
+      padding:16px;
+      border-bottom:1px solid #e2e8f0;
+      vertical-align:middle;
+    }
+    tr:hover{background:#f8faff;}
+    .btn-checkin{
+      background:var(--accent);
+      color:white;
+      border:none;
+      padding:8px 16px;
+      border-radius:10px;
+      font-size:15px;
+      font-weight:600;
+      cursor:pointer;
+      transition:transform 0.2s;
+    }
+    .btn-checkin:hover{transform:scale(1.05);}
+    .no-data{
+      text-align:center;
+      color:var(--muted);
+      padding:40px;
+      font-size:18px;
+    }
+    .back-btn{
+      display:inline-block;
+      margin-bottom:20px;
+      padding:10px 16px;
+      background:#e6e9ef;
+      color:#0f172a;
+      text-decoration:none;
+      border-radius:10px;
+      font-size:16px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="logo.png" alt="Oncor Logo" />
+      <h1>Visited Before</h1>
+    </div>
+    <div>
+      <a href="kiosk.html" class="back-btn">Back to Home</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2 style="margin:0 0 16px 0">Select a visitor to check in</h2>
+      <p class="muted" style="margin:0 0 24px 0; color:var(--muted); font-size:16px;">
+        Unique visitors who have checked in before.
+      </p>
+
+      <!-- SEARCH BAR -->
+      <div class="controls">
+        <input class="search" id="searchInput" placeholder="Search by first or last name..." />
+      </div>
+
+      <div id="visitorsTableContainer">
+        <div class="no-data">No post-registered visitors yet.</div>
+      </div>
+    </section>
+  </main>
+
+<script>
+  const API = "/api/visitors/unique";
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text || '';
+    return div.innerHTML;
+  }
+
+  async function loadVisitors(filter = '') {
+    const container = document.getElementById('visitorsTableContainer');
+
+    let visitors = [];
+    try {
+      const res = await fetch(API);
+      visitors = await res.json();
+    } catch (err) {
+      console.error(err);
+      container.innerHTML = `<div class="no-data">Error loading visitors</div>`;
+      return;
+    }
+
+    if (visitors.length === 0) {
+      container.innerHTML = `<div class="no-data">No visitors found</div>`;
+      return;
+    }
+
+    // Apply search
+    const f = filter.trim().toLowerCase();
+    visitors = visitors.filter(v =>
+      (!f ||
+        (v.firstName?.toLowerCase().includes(f) ||
+         v.lastName?.toLowerCase().includes(f)))
+    );
+
+    if (visitors.length === 0) {
+      container.innerHTML = `<div class="no-data">No matching visitor</div>`;
+      return;
+    }
+
+    const table = document.createElement('table');
+    table.innerHTML = `
+      <thead>
+        <tr>
+          <th>First</th>
+          <th>Last</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${visitors.map(v => `
+          <tr>
+            <td>${escapeHtml(v.firstName)}</td>
+            <td>${escapeHtml(v.lastName)}</td>
+            <td>${escapeHtml(v.email)}</td>
+            <td>${escapeHtml(v.phone || '—')}</td>
+            <td>
+              <button class="btn-checkin" data-id="${v.id}">Check-In</button>
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    `;
+
+    container.innerHTML = '';
+    container.appendChild(table);
+
+    // Check-In buttons
+    document.querySelectorAll('.btn-checkin').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.id;
+
+        // Load visitor details
+        fetch(`/api/checkin/${id}`)
+          .then(r => r.json())
+          .then(v => {
+            sessionStorage.setItem("preselected_visitor", JSON.stringify({
+              firstName: v.firstName || "",
+              lastName: v.lastName || "",
+              email: v.email || "",
+              phone: v.phone || "",
+              photo: v.photo || null,
+              source: "post"
+            }));
+
+            window.location.href = "checkin.html";
+          });
+      });
+    });
+  }
+
+  // Search live
+  document.getElementById("searchInput").addEventListener("input", e => {
+    loadVisitors(e.target.value);
+  });
+
+  // Initial load
+  loadVisitors();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Kiosk • History</title>
+  <style>
+    :root{
+      --bg:#f7fafc;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#0ea5e9;
+      --radius:14px;
+      --shadow:0 4px 12px rgba(15,23,42,0.06);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+
+    *{box-sizing:border-box;}
+    html,body{
+      height:100%;margin:0;
+      background:linear-gradient(180deg,#eef2ff 0%,var(--bg) 100%);
+      color:#0f172a;font-size:18px;
+    }
+
+    header{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:32px 40px;background:linear-gradient(90deg,#0284c7,#0ea5e9);
+      color:white;box-shadow:0 4px 12px rgba(0,0,0,0.12);
+    }
+    .brand{display:flex;align-items:center;gap:20px;}
+    h1{margin:0;font-size:32px;font-weight:700;}
+    img{height:60px;width:auto;}
+
+    main{flex:1;max-width:1400px;margin:16px auto;padding:20px;width:calc(100% - 40px);}
+
+    .card{
+      background:var(--card);padding:24px;border-radius:var(--radius);
+      box-shadow:var(--shadow);
+    }
+
+    .controls{
+      display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:20px;
+    }
+    select, input[type="date"], button{
+      padding:10px 14px;border-radius:10px;border:1px solid rgba(15,23,42,0.1);
+      font-size:16px;
+    }
+    button{background:var(--accent);color:white;border:0;cursor:pointer;}
+    button:hover{opacity:0.9;}
+
+    table{
+      width:100%;border-collapse:collapse;margin-top:10px;font-size:15px;
+    }
+    th, td{
+      padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:left;
+    }
+    th{background:#f8fafc;color:#475569;font-weight:600;}
+    tr:hover{background:#f8faff;}
+    .no-data{text-align:center;padding:40px;color:var(--muted);font-size:18px;}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="logo.png" alt="Oncor Logo"/>
+      <h1>Visitor History</h1>
+    </div>
+    <div>
+      <a href="kiosk.html" style="color:white;text-decoration:none;">
+        <button style="background:#e6e9ef;color:#0f172a;">Back to Home</button>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2 style="margin:0 0 16px 0">All Visitor Records</h2>
+
+      <div class="controls">
+        <select id="filterMode">
+          <option value="today">Today</option>
+          <option value="month">This Month</option>
+          <option value="custom">Custom Range</option>
+        </select>
+
+        <div id="customRange" style="display:none;gap:8px;display:flex;align-items:center;">
+          <input type="date" id="startDate"/>
+          <span>to</span>
+          <input type="date" id="endDate"/>
+        </div>
+
+        <button id="applyFilter">Apply Filter</button>
+        <button id="resetFilter" style="background:#6b7280;">Reset</button>
+      </div>
+
+      <div id="tableContainer"></div>
+    </section>
+  </main>
+
+<script>
+  const HISTORY_API = "/api/history";
+
+  function formatDateTime(str) {
+    if (!str) return '<i style="color:#94a3b8">—</i>';
+    try { return new Date(str).toLocaleString(); }
+    catch { return str; }
+  }
+
+  async function loadHistory(mode = "today", start = null, end = null) {
+    let url = HISTORY_API;
+
+    if (mode === "custom" && start && end) {
+      url = `${HISTORY_API}?start=${start}&end=${end}`;
+    }
+
+    const res = await fetch(url);
+    const data = await res.json();
+
+    renderTable(applyExtraFilters(data, mode, start, end));
+  }
+
+  function applyExtraFilters(visitors, mode, start, end) {
+    if (mode === "today") {
+      const today = new Date();
+      today.setHours(0,0,0,0);
+
+      return visitors.filter(v => {
+        const d = new Date(v.checkinTime);
+        return d.toDateString() === today.toDateString();
+      });
+    }
+
+    if (mode === "month") {
+      const now = new Date();
+      return visitors.filter(v => {
+        const d = new Date(v.checkinTime);
+        return d.getMonth() === now.getMonth() &&
+               d.getFullYear() === now.getFullYear();
+      });
+    }
+
+    return visitors;
+  }
+
+  function renderTable(visitors) {
+    const container = document.getElementById("tableContainer");
+
+    if (visitors.length === 0) {
+      container.innerHTML =
+        `<div class="no-data">No records found for the selected period.</div>`;
+      return;
+    }
+
+    const rows = visitors.map(v => `
+      <tr>
+        <td>${v.firstName || ''}</td>
+        <td>${v.lastName || ''}</td>
+        <td>${v.email || ''}</td>
+        <td>${v.phone || ''}</td>
+        <td>${v.visitTo || ''}</td>
+        <td>${v.reason || ''}</td>
+        <td>${formatDateTime(v.checkinTime)}</td>
+        <td>${formatDateTime(v.checkoutTime)}</td>
+      </tr>
+    `).join('');
+
+    container.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>First Name</th>
+            <th>Last Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Escort</th>
+            <th>Reason</th>
+            <th>Check-In</th>
+            <th>Check-Out</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+  }
+
+  // Apply button
+  document.getElementById("applyFilter").addEventListener("click", () => {
+    const mode = document.getElementById("filterMode").value;
+
+    if (mode === "custom") {
+      const s = document.getElementById("startDate").value;
+      const e = document.getElementById("endDate").value;
+
+      if (!s || !e) return alert("Select both dates");
+
+      loadHistory("custom", s, e);
+      return;
+    }
+
+    loadHistory(mode);
+  });
+
+  // Reset
+  document.getElementById("resetFilter").addEventListener("click", () => {
+    document.getElementById("filterMode").value = "today";
+    document.getElementById("customRange").style.display = "none";
+    loadHistory("today");
+  });
+
+  // Custom mode toggle
+  document.getElementById("filterMode").addEventListener("change", e => {
+    document.getElementById("customRange").style.display =
+      e.target.value === "custom" ? "flex" : "none";
+
+    if (e.target.value !== "custom") loadHistory(e.target.value);
+  });
+
+  // Initial load
+  document.addEventListener("DOMContentLoaded", () => {
+    const today = new Date().toISOString().split("T")[0];
+    document.getElementById("startDate").value = today;
+    document.getElementById("endDate").value = today;
+
+    loadHistory("today");
+  });
+</script>
+
+</body>
+</html>

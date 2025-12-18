@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kiosk • Home</title>
+  <style>
+    :root{
+      --bg:#f7fafc;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#0ea5e9;
+      --glass: rgba(255,255,255,0.65);
+      --shadow: 0 6px 18px rgba(15,23,42,0.08);
+      --radius:14px;
+      --gap:24px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{
+      height:100%;
+      margin:0;
+      background:linear-gradient(180deg,#eef2ff 0%,var(--bg) 100%);
+      color:#0f172a;
+    }
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:20px;
+      padding:36px 40px;
+      width:100%;
+      background: linear-gradient(90deg, #0284c7, #0ea5e9);
+      color:white;
+      box-shadow:0 4px 12px rgba(0,0,0,0.12);
+    }
+    .brand{display:flex;align-items:center;gap:20px}
+    h1{font-size:34px;margin:0;color:white;font-weight:700;}
+    img{height:64px;width:auto;}
+    main{
+      max-width:1200px;
+      margin:16px auto;
+      padding:32px;
+      width:calc(100% - 64px);
+    }
+
+    /* BOTH PANELS HAVE EXACT SAME HEIGHT */
+    .wrap{
+      display:grid;
+      grid-template-columns:1fr 420px;
+      gap:var(--gap);
+      align-items:stretch; /* This forces both columns to match height */
+    }
+    @media (max-width:880px){
+      .wrap{grid-template-columns:1fr}
+    }
+
+    .panel{
+      background:var(--card);
+      border-radius:var(--radius);
+      box-shadow:0 4px 12px rgba(15,23,42,0.06);
+      display:flex;
+      flex-direction:column;
+    }
+
+    /* LEFT PANEL – ACTIONS */
+    .kiosk-hero{
+      flex:1;
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      padding:40px 32px;
+      text-align:center;
+      gap:32px;
+    }
+    .kiosk-hero h2{margin:0;font-size:34px;}
+    .big-actions{
+      display:flex;
+      gap:24px;
+      flex-wrap:wrap;
+      justify-content:center;
+    }
+    .action{
+      min-width:210px;
+      max-width:270px;
+      flex:1 1 240px;
+      background:linear-gradient(180deg,var(--glass),#fff);
+      border-radius:16px;
+      padding:24px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:16px;
+      border:1px solid rgba(15,23,42,0.04);
+      text-decoration:none;
+      color:inherit;
+      box-shadow:0 6px 16px rgba(2,6,23,0.05);
+      transition:transform 0.2s;
+    }
+    .action:hover{transform:scale(1.05);}
+    .action .icon{
+      width:86px;height:86px;border-radius:16px;
+      display:grid;place-items:center;font-size:40px;
+    }
+    .action h3{margin:0;font-size:22px;}
+    .muted{color:var(--muted);font-size:15px;}
+
+    /* RIGHT PANEL – CURRENT SUMMARY (SAME HEIGHT) */
+    .info-card{
+      padding:32px 28px;
+      display:flex;
+      flex-direction:column;
+      justify-content:space-between;
+      gap:20px;
+    }
+    .summary-header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .summary-header h3{
+      margin:0;
+      font-size:23px;
+      font-weight:700;
+    }
+    .stats{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:14px;
+    }
+    .stat{
+      background:linear-gradient(90deg,#fff,#fbfdff);
+      padding:16px;
+      border-radius:12px;
+      border:1px solid rgba(2,6,23,0.03);
+      text-align:center;
+    }
+    .stat b{
+      display:block;
+      font-size:28px;
+      font-weight:700;
+      color:#0ea5e9;
+    }
+    .stat .muted{
+      font-size:13px;
+      margin-top:4px;
+    }
+
+    /* Buttons – Original Colors + White Text */
+    a.btn-link{
+      display:inline-block;
+      padding:11px 18px;
+      border-radius:10px;
+      color:white !important;
+      text-decoration:none;
+      font-size:15.5px;
+      font-weight:600;
+      text-align:center;
+      box-shadow:0 4px 12px rgba(0,0,0,0.15);
+      transition:transform 0.2s;
+    }
+    a.btn-link:hover{transform:scale(1.04);opacity:0.95;}
+
+    .reg-buttons{
+      display:flex;
+      gap:12px;
+      margin-top:8px;
+    }
+    .reg-buttons a{
+      flex:1;
+    }
+    .reg-buttons a.pre{
+      background:#f97316;
+    }
+    .reg-buttons a:not(.pre){
+      background:#0ea5e9;
+    }
+    .history-btn{
+      background:#6366f1 !important;
+      padding:10px 16px;
+      font-size:15px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="logo.png" alt="Oncor Logo" />
+      <h1>Kiosk • Check-In / Check-Out</h1>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <!-- LEFT – ACTIONS -->
+      <section class="panel kiosk-hero" aria-labelledby="hero-title">
+        <h2 id="hero-title">Welcome — choose an action</h2>
+        <div class="big-actions">
+          <a class="action" href="/visitor-check">
+           <div class="icon" style="background:linear-gradient(135deg,#bef264,#34d399)">📥</div>
+            <h3>Visitor Check-In</h3>
+            <div class="muted">Register new visitors with photo</div>
+          </a>
+          
+          <a class="action" href="/visitor-checkout">
+            <div class="icon" style="background:linear-gradient(135deg,#60a5fa,#7c3aed)">📤</div>
+            <h3>Visitor Check-Out</h3>
+            <div class="muted">Complete visitor exit</div>
+          </a>
+        </div>
+      </section>
+
+      <!-- RIGHT – CURRENT SUMMARY (SAME HEIGHT) -->
+      <aside class="panel info-card">
+        <div class="summary-header">
+          <h3>Current Summary</h3>
+          <a href="history.html" class="btn-link history-btn">History</a>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <div class="muted">Checked-In</div>
+            <b id="statCheckedIn">0</b>
+          </div>
+          <div class="stat">
+            <div class="muted">Last Check-In</div>
+            <div id="lastCheckIn" class="muted">—</div>
+          </div>
+          <div class="stat">
+            <div class="muted">Pre-Registrations</div>
+            <b id="statPreRegCount">0</b>
+          </div>
+          <div class="stat">
+            <div class="muted">Total Visitors</div>
+            <b id="statPostReg">0</b>
+          </div>
+        </div>
+
+        <div class="reg-buttons">
+          <a href="pre-register.html" class="btn-link pre">Pre-Register</a>
+          <a href="post-register.html" class="btn-link">Visited Before</a>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+<script>
+async function loadDashboard() {
+  try {
+    const res = await fetch("/api/dashboard");
+    const data = await res.json();
+
+    document.getElementById("statCheckedIn").textContent = data.checkedIn;
+    document.getElementById("statPostReg").textContent = data.totalVisitors;
+    document.getElementById("lastCheckIn").textContent = data.lastCheckIn 
+        ? new Date(data.lastCheckIn).toLocaleString()
+        : "—";
+
+    document.getElementById("statPreRegCount").textContent = data.preReg; 
+  } 
+  catch (e) {
+    console.error("Dashboard load error:", e);
+  }
+}
+
+loadDashboard();
+setInterval(loadDashboard, 10000);
+</script>
+
+</body>
+</html>

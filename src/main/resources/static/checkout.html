@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Kiosk • Check-Out</title>
+<style>
+  :root{
+    --bg:#f7fafc;
+    --card:#ffffff;
+    --muted:#6b7280;
+    --accent:#0ea5e9;
+    --radius:14px;
+    --shadow:0 4px 12px rgba(15,23,42,0.06);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+
+  *{box-sizing:border-box;}
+  html, body{
+    height:100%;
+    margin:0;
+    background:linear-gradient(180deg,#eef2ff 0%,var(--bg) 100%);
+    color:#0f172a;
+    font-size:18px;
+    display:flex;
+    flex-direction:column;
+  }
+
+  /* HEADER */
+  header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:20px;
+    padding:32px 30px;
+    width:100%;
+    background: linear-gradient(90deg, #0284c7, #0ea5e9);
+    color:white;
+    border-radius:0;
+    box-shadow:0 4px 8px rgba(0,0,0,0.08);
+  }
+
+  .brand{display:flex;align-items:center;gap:20px;}
+  h1{margin:0;font-size:32px;color:white;font-weight:700;}
+  img{height:60px;width:auto;}
+
+  main{
+    max-width:1200px;
+    margin:16px auto;
+    padding:8px 4px;
+    width:calc(100% - 8px);
+    flex:1;
+  }
+
+  .card{
+    background:var(--card);
+    padding:12px;
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    width:100%;
+  }
+
+  .controls{
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    align-items:center;
+    margin-bottom:16px;
+  }
+
+  input.search{
+    flex:1;
+    min-width:180px;
+    padding:12px;
+    border-radius:10px;
+    border:1px solid rgba(15,23,42,0.06);
+    font-size:16px;
+  }
+
+  .refresh-btn{
+    padding:12px 16px;
+    border-radius:10px;
+    border:0;
+    background:#e6e9ef;
+    color:#0f172a;
+    font-weight:600;
+    cursor:pointer;
+    transition:transform 0.2s;
+  }
+  .refresh-btn:hover{transform:scale(1.03);}
+
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:15px;
+  }
+
+  th, td{
+    padding:12px 6px;
+    border-bottom:1px solid rgba(2,6,23,0.04);
+    text-align:left;
+  }
+
+  th{
+    color:var(--muted);
+    font-weight:600;
+    font-size:14px;
+  }
+
+  .avatar{
+    width:56px;
+    height:56px;
+    border-radius:8px;
+    overflow:hidden;
+    display:block;
+  }
+
+  .avatar img{width:100%;height:100%;object-fit:cover;}
+
+  .action-btn{
+    background:#ef4444;
+    color:white;
+    padding:8px 12px;
+    border-radius:8px;
+    border:0;
+    font-weight:600;
+    cursor:pointer;
+    transition:transform 0.2s;
+  }
+  .action-btn:hover{transform:scale(1.05);}
+
+  .muted{color:var(--muted);font-size:13px;}
+
+  .btn-home{
+    padding:12px 16px;
+    border-radius:10px;
+    border:0;
+    background:#e6e9ef;
+    color:#0f172a;
+    font-weight:600;
+  }
+
+  @media (max-width:720px){
+    .avatar{width:44px;height:44px;}
+    th, td{font-size:13px;}
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="logo.png" alt="Oncor Logo"/>
+      <h1>Visitor Check-Out</h1>
+    </div>
+    <div>
+      <a href="kiosk.html" style="text-decoration:none"><button class="btn-home">Back to Home</button></a>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="controls">
+        <input class="search" id="searchInput" placeholder="Search by first or last name..." />
+        <button id="refreshBtn" class="refresh-btn">Refresh</button>
+      </div>
+
+      <div style="overflow:auto; max-height:65vh;">
+        <table aria-live="polite">
+          <thead>
+            <tr>
+              <th>Photo</th><th id="sortFname" style="cursor:pointer">First Name</th>
+              <th id="sortLname" style="cursor:pointer">Last Name</th><th>Email</th><th>Phone</th><th>Reason</th><th>Visiting</th><th>Check-In</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+<script>
+  // backend endpoints
+  const ACTIVE_API = "/api/checkins/active";
+  const CHECKOUT_API_BASE = "/api/checkouts"; // POST /api/checkouts/{id}
+
+  // format an ISO datetime to a readable string (fallback)
+  function formatDateTimeIso(iso) {
+    if (!iso) return '—';
+    try {
+      const d = new Date(iso);
+      return d.toLocaleString();
+    } catch (e) {
+      return iso;
+    }
+  }
+
+  function escapeHtml(s){
+    return String(s || '').replace(/[&<>"']/g, function(m){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];
+    });
+  }
+
+  async function loadActiveVisitors(filter='') {
+    try {
+      const res = await fetch(ACTIVE_API);
+      if (!res.ok) throw new Error('Failed to load visitors: ' + res.status);
+      const visitors = await res.json(); // array of VisitorCheckin
+
+      renderFromArray(visitors, filter);
+    } catch (err) {
+      console.error(err);
+      const tbody = document.getElementById('tbody');
+      tbody.innerHTML = `<tr><td colspan="9" style="padding:18px;text-align:center;color:#f43f5e">Error loading visitors</td></tr>`;
+    }
+  }
+
+ 
+  let sortField = null;       // "fname" or "lname"
+  let sortDirection = "asc";  // "asc" or "desc"
+
+  function renderFromArray(visitors, filter='') {
+    const tbody = document.getElementById('tbody');
+    tbody.innerHTML = '';
+    filter = (filter || '').trim().toLowerCase();
+
+    // 1) Filter
+    let list = visitors.filter(v => 
+        v.firstName?.toLowerCase().includes(filter) ||
+        v.lastName?.toLowerCase().includes(filter)
+    );
+
+    // 2) Sort
+    if (sortField) {
+      list = list.sort((a, b) => {
+        const valA = (a[sortField] || "").toLowerCase();
+        const valB = (b[sortField] || "").toLowerCase();
+
+        if (valA < valB) return sortDirection === "asc" ? -1 : 1;
+        if (valA > valB) return sortDirection === "asc" ? 1 : -1;
+        return 0;
+      });
+    }
+
+    // 3) Render rows
+    if (list.length === 0) {
+      tbody.innerHTML = `
+        <tr><td colspan="9" style="padding:18px;text-align:center;color:#94a3b8">
+          No visitors
+        </td></tr>`;
+      return;
+    }
+
+    list.forEach(v => {
+      const fallback = "data:image/svg+xml;base64," +
+        btoa(`<svg xmlns='http://www.w3.org/2000/svg' width='56' height='56'>
+          <rect width='100%' height='100%' fill='%23eef2ff'/>
+          <text x='50%' y='55%' font-size='12' text-anchor='middle' fill='%2394a3b8'>No Photo</text>
+        </svg>`);
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><span class="avatar"><img src="${v.photo || fallback}" /></span></td>
+        <td>${v.firstName || ""}</td>
+        <td>${v.lastName || ""}</td>
+        <td>${v.email || ""}</td>
+        <td>${v.phone || ""}</td>
+        <td>${v.reason || ""}</td>
+        <td>${v.visitTo || ""}</td>
+        <td>${v.checkinTime ? new Date(v.checkinTime).toLocaleString() : "—"}</td>
+        <td><button class="action-btn" data-id="${v.id}">Check-Out</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // debounce helper
+  function debounce(fn, delay=250){
+    let t;
+    return (...a)=>{ clearTimeout(t); t = setTimeout(()=>fn(...a), delay); };
+  }
+
+  // attach search
+  document.getElementById('searchInput').addEventListener('input', debounce(e => {
+    // load from backend again and apply filter client-side
+    loadActiveVisitors(e.target.value);
+  }));
+
+  // refresh button
+  document.getElementById('refreshBtn').addEventListener('click', () => {
+    document.getElementById('searchInput').value = '';
+    loadActiveVisitors();
+  });
+
+  // checkout click handler (event delegation)
+  document.getElementById('tbody').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-id]');
+    if (!btn) return;
+
+    const id = btn.dataset.id;
+    const row = btn.closest('tr');
+    const fname = row.querySelector('td:nth-child(2)')?.textContent || '';
+    const lname = row.querySelector('td:nth-child(3)')?.textContent || '';
+
+    if (!confirm(`Complete checkout for ${fname} ${lname}?`)) return;
+
+    try {
+      btn.disabled = true;
+      btn.textContent = 'Processing...';
+      const res = await fetch(`${CHECKOUT_API_BASE}/${id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      if (!res.ok) throw new Error('Checkout failed: ' + res.status);
+      // success — refresh list
+      await loadActiveVisitors(document.getElementById('searchInput').value || '');
+    } catch (err) {
+      console.error(err);
+      alert('Error checking out visitor. See console.');
+      btn.disabled = false;
+      btn.textContent = 'Check-Out';
+    }
+  });
+
+  // initial load
+  loadActiveVisitors();
+  
+  document.getElementById("sortFname").addEventListener("click", () => {
+	  if (sortField === "firstName") {
+	    sortDirection = sortDirection === "asc" ? "desc" : "asc";
+	  } else {
+	    sortField = "firstName";
+	    sortDirection = "asc";
+	  }
+	  loadActiveVisitors(document.getElementById("searchInput").value);
+	});
+
+	document.getElementById("sortLname").addEventListener("click", () => {
+	  if (sortField === "lastName") {
+	    sortDirection = sortDirection === "asc" ? "desc" : "asc";
+	  } else {
+	    sortField = "lastName";
+	    sortDirection = "asc";
+	  }
+	  loadActiveVisitors(document.getElementById("searchInput").value);
+	});
+
+</script>
+
+</body>
+</html>
