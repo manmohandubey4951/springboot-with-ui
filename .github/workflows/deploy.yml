@@ -1,10 +1,10 @@
 name: Java CI/CD with Maven
 
-on:
+on:  
   push:
-    branches: [ "main", "feature/dev" ]
+    branches: [ "master", "feature/dev" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "master" ]
 
 jobs:
   build:
